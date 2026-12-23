@@ -122,8 +122,7 @@ final class PlayerControlsBar: NSVisualEffectView {
     }
 
     @objc private func togglePlay() {
-        guard let player else { return }
-        player.rate == 0 ? player.play() : player.pause()
+        player?.togglePlayback()
     }
 
     @objc private func scrub() {
@@ -153,5 +152,17 @@ final class PlayerControlsBar: NSVisualEffectView {
         let h = total / 3600, m = (total % 3600) / 60, s = total % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, s)
                      : String(format: "%d:%02d", m, s)
+    }
+}
+
+extension AVPlayer {
+    /// Play/pause; playing from the end starts over.
+    func togglePlayback() {
+        guard rate == 0 else { return pause() }
+        if let item = currentItem, item.duration.isNumeric,
+           item.currentTime() >= item.duration - CMTime(seconds: 0.05, preferredTimescale: 600) {
+            seek(to: .zero)
+        }
+        play()
     }
 }

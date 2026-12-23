@@ -671,7 +671,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case .nextFile: nextFile(nil)
         case .playPause:
             if currentKind == .video, let player {
-                player.rate == 0 ? player.play() : player.pause()
+                player.togglePlayback()
                 showTransientControls()
             } else {
                 nextFile(nil)
