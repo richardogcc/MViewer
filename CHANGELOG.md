@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Holding a key no longer repeats one-shot actions: holding `⌘⌫` used to move
   one more file to the Trash per key repeat, and toggles (full screen, info,
   help…) flickered. Browsing and zooming still repeat while a key is held.
+- `⌘C` with text selected in the info sidebar copies that text instead of the
+  image.
 
 ## [1.5.0] - 2026-08-01
 

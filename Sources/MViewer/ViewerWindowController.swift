@@ -653,6 +653,13 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             guard modified, !(action.map(reopening.contains) ?? false) else { return true }
         }
         guard let action else { return false }
+        // Text selected in the info sidebar: ⌘C copies it, not the image. (This
+        // runs before the text view sees the key, and no menu item sends copy:.)
+        if action == .copyImage, let text = window?.firstResponder as? NSTextView,
+           text.selectedRange().length > 0 {
+            text.copy(nil)
+            return true
+        }
         perform(action)
         return true
     }
