@@ -25,6 +25,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         return saved >= 200 ? CGFloat(saved) : 320
     }()
     private let counterPill = CounterPillView()
+    /// Shown in place of the media when the current file can't be displayed.
+    private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private let shortcutsOverlay = ShortcutsOverlayView()
     private let aboutOverlay = AboutOverlayView()
     private var playerView: AVPlayerView?
@@ -100,6 +102,14 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         scrollView.drawsBackground = true
         scrollView.backgroundColor = window.backgroundColor ?? .black
         mediaContainer.addSubview(scrollView)
+
+        messageLabel.font = .systemFont(ofSize: 15)
+        // The viewer is dark in every appearance, so not a label color.
+        messageLabel.textColor = NSColor.white.withAlphaComponent(0.7)
+        messageLabel.alignment = .center
+        messageLabel.isHidden = true
+        messageLabel.autoresizingMask = [.width, .minYMargin, .maxYMargin]
+        mediaContainer.addSubview(messageLabel)
 
         counterPill.isHidden = true
         mediaContainer.addSubview(counterPill)
@@ -222,15 +232,31 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     // MARK: - Display
 
+    /// Replaces the media with a centered message, for a file that can't be
+    /// shown (missing, empty, damaged, unsupported).
+    private func showProblem(_ message: String) {
+        teardownPlayer()
+        scrollView.isHidden = true
+        docView.setImage(nil, pixelSize: .zero)
+        messageLabel.stringValue = message
+        let width = max(mediaContainer.bounds.width - 40, 0)
+        let height = messageLabel.sizeThatFits(NSSize(width: width, height: .greatestFiniteMagnitude)).height
+        messageLabel.frame = NSRect(x: 20,
+                                    y: (mediaContainer.bounds.height - height) / 2,
+                                    width: width, height: height)
+        messageLabel.isHidden = false
+    }
+
     private func display(_ url: URL) {
         generation += 1
         animator?.stop()
         animator = nil
         currentURL = url
+        messageLabel.isHidden = true
         updateTitle()
 
         guard let kind = Media.kind(of: url) else {
-            presentError(message: "Unsupported file: \(url.lastPathComponent)")
+            showProblem("MViewer can't open this kind of file.")
             return
         }
         currentKind = kind
@@ -253,8 +279,11 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         scrollView.isHidden = false
 
         guard let source = MediaLoader.source(for: url) else {
-            presentError(message: "Could not read \(url.lastPathComponent)")
-            return
+            return showProblem(FileManager.default.fileExists(atPath: url.path)
+                               ? "This file can't be read." : "This file no longer exists.")
+        }
+        guard CGImageSourceGetCount(source) > 0 else {
+            return showProblem("This image is empty or damaged.")
         }
 
         let nativeSize = MediaLoader.pixelSize(of: source)
@@ -283,6 +312,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
                 ImageCache.shared.setPreview(preview, for: url)
                 let size = nativeSize ?? CGSize(width: preview.width, height: preview.height)
                 docView.setImage(preview, pixelSize: size)
+            } else if nativeSize == nil {
+                return showProblem("This image is empty or damaged.")
             } else {
                 docView.setImage(nil, pixelSize: nativeSize ?? .zero)
             }
