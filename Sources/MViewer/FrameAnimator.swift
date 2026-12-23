@@ -73,7 +73,7 @@ final class FrameAnimator {
         }
     }
 
-    private static func delay(source: CGImageSource, index: Int) -> Double {
+    static func delay(source: CGImageSource, index: Int) -> Double {
         guard let props = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
         else { return 0.1 }
 
@@ -97,6 +97,7 @@ final class FrameAnimator {
                     kCGImagePropertyHEICSUnclampedDelayTime,
                     kCGImagePropertyHEICSDelayTime)
             ?? 0.1
-        return max(value, 0.02)
+        // Like browsers: near-zero delays mean "default speed".
+        return value < 0.011 ? 0.1 : value
     }
 }
