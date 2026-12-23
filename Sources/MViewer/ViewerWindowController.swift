@@ -203,21 +203,43 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     func open(urls: [URL]) {
         guard let first = urls.first else { return }
+        let opened: FileNavigator?
         if urls.count == 1, first.hasDirectoryPath {
-            navigator = FileNavigator(directory: first)
+            opened = FileNavigator(directory: first)
         } else if urls.count > 1 {
-            navigator = FileNavigator(list: urls)
+            opened = FileNavigator(list: urls)
         } else {
-            navigator = FileNavigator(url: first)
+            opened = FileNavigator(url: first)
         }
-        guard let url = navigator?.current else {
-            presentError(message: "No viewable files found in \(first.lastPathComponent)")
-            return
+        // Nothing to show: keep browsing what was open, and say why.
+        guard let opened, let url = opened.current else {
+            return reportNothingToOpen(urls)
         }
+        navigator = opened
         display(url)
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func reportNothingToOpen(_ urls: [URL]) {
+        let alert = NSAlert()
+        alert.messageText = "No images or videos to show"
+        alert.informativeText = urls.count == 1
+            ? "MViewer found nothing it can open in “\(urls[0].lastPathComponent)”."
+            : "Open images and videos, or a single folder."
+        if let window, window.isVisible || window.isMiniaturized {
+            window.makeKeyAndOrderFront(nil) // also restores it from the Dock
+            alert.beginSheetModal(for: window)
+        } else {
+            // At launch there is no window yet: offer to pick something else.
+            // Async, so that the alert doesn't hold up launching.
+            DispatchQueue.main.async {
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+                NSApp.sendAction(#selector(AppDelegate.openDocument(_:)), to: nil, from: self)
+            }
+        }
     }
 
     // MARK: - Display

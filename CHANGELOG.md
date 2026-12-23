@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Holding a key no longer repeats one-shot actions: holding `⌘⌫` used to move
   one more file to the Trash per key repeat, and toggles (full screen, info,
   help…) flickered. Browsing and zooming still repeat while a key is held.
+- Opening a folder with no images or videos shows an alert. At launch, the app
+  used to keep running with no window at all.
 
 ## [1.5.0] - 2026-08-01
 
