@@ -20,6 +20,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private let infoSidebar = InfoSidebarView()
     private let sidebarHandle = SidebarResizeHandle()
     private var sidebarVisible = false
+    /// The sidebar never takes more than this share of the window.
+    private static let sidebarMaxFraction: CGFloat = 0.5
     private var sidebarWidth: CGFloat = {
         let saved = UserDefaults.standard.double(forKey: "InfoSidebarWidth")
         return saved >= 200 ? CGFloat(saved) : 320
@@ -115,7 +117,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         sidebarHandle.onDrag = { [weak self] x in
             guard let self, let container = self.window?.contentView else { return }
             let width = container.bounds.width - x
-            self.sidebarWidth = min(max(width, 200), container.bounds.width * 0.6)
+            self.sidebarWidth = min(max(width, 200), container.bounds.width * Self.sidebarMaxFraction)
             UserDefaults.standard.set(Double(self.sidebarWidth), forKey: "InfoSidebarWidth")
             self.layoutContent()
             if self.currentKind == .image { self.fitToWindow() }
@@ -493,8 +495,8 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
 
     func windowDidResize(_ notification: Notification) {
+        layoutContent() // re-applies the sidebar's cap; positions the pill
         if currentKind == .image { fitToWindow() }
-        positionPill()
     }
 
     func windowDidChangeBackingProperties(_ notification: Notification) {
@@ -577,7 +579,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         guard let container = window?.contentView else { return }
         let bounds = container.bounds
         if sidebarVisible {
-            let width = min(sidebarWidth, bounds.width / 2)
+            let width = min(sidebarWidth, bounds.width * Self.sidebarMaxFraction)
             mediaContainer.frame = NSRect(x: 0, y: 0,
                                           width: bounds.width - width, height: bounds.height)
             infoSidebar.frame = NSRect(x: bounds.width - width, y: 0,
