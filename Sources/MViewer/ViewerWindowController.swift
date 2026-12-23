@@ -227,13 +227,14 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         animator?.stop()
         animator = nil
         currentURL = url
-        updateTitle()
 
         guard let kind = Media.kind(of: url) else {
+            updateTitle()
             presentError(message: "Unsupported file: \(url.lastPathComponent)")
             return
         }
         currentKind = kind
+        updateTitle()
 
         switch kind {
         case .video: showVideo(url)
@@ -317,6 +318,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         // Silence the previous player synchronously: AVPlayer deallocates
         // lazily, so just replacing it leaves its audio running for a while.
         teardownPlayer()
+        updateTitle() // drops the previous video's 360° tag
         let player = AVPlayer(url: url)
 
         // Restore the last volume/mute the user set, and track future changes.
@@ -704,7 +706,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         guard let url = currentURL else { return }
         window?.representedURL = url
         var title = url.lastPathComponent
-        if is360 { title += "  ·  360°" }
+        if is360, currentKind == .video { title += "  ·  360°" }
         if let navigator, navigator.count > 1 {
             title += "  —  \(navigator.position)/\(navigator.count)"
         }
