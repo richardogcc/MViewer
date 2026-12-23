@@ -8,7 +8,7 @@ enum Media {
 
     static let imageExtensions: Set<String> = [
         // common
-        "jpg", "jpeg", "jpe", "png", "gif", "webp", "bmp", "ico", "icns",
+        "jpg", "jpeg", "jpe", "png", "apng", "gif", "webp", "bmp", "ico", "icns",
         "tif", "tiff", "heic", "heif", "heics", "avif", "jp2", "j2k", "jpf",
         "psd", "exr", "hdr", "tga", "sgi", "pbm", "pgm", "ppm", "pnm", "pic",
         // camera raw
