@@ -2,7 +2,8 @@ import AppKit
 import AVKit
 import ImageIO
 
-final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenuDelegate {
+final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenuDelegate,
+                                    NSMenuItemValidation {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.item(withTitle: "Copy Image")?.title = currentKind == .video ? "Copy File" : "Copy Image"
@@ -25,6 +26,9 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         return saved >= 200 ? CGFloat(saved) : 320
     }()
     private let counterPill = CounterPillView()
+    private let thumbnailStrip = ThumbnailStripView(frame: .zero)
+    private var thumbnailsEnabled = UserDefaults.standard.object(forKey: thumbnailsKey) as? Bool ?? true
+    private var thumbnailStripShown = false
     private let shortcutsOverlay = ShortcutsOverlayView()
     private let aboutOverlay = AboutOverlayView()
     private var playerView: AVPlayerView?
@@ -41,6 +45,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private var hideControlsTimer: Timer?
 
     private static let volumeKey = "VideoVolume"
+    private static let thumbnailsKey = "ThumbnailStripVisible"
     private static let mutedKey = "VideoMuted"
 
     private var backingScale: CGFloat { window?.backingScaleFactor ?? 2 }
@@ -79,6 +84,11 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         mediaContainer.frame = container.bounds
         mediaContainer.autoresizingMask = [.width, .height]
         container.addSubview(mediaContainer)
+
+        thumbnailStrip.autoresizingMask = [.width, .maxYMargin]
+        thumbnailStrip.isHidden = true
+        thumbnailStrip.onSelect = { [weak self] index in self?.showFile(at: index) }
+        container.addSubview(thumbnailStrip)
 
         infoSidebar.frame = NSRect(x: container.bounds.width - sidebarWidth, y: 0,
                                    width: sidebarWidth, height: container.bounds.height)
@@ -212,6 +222,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         }
         guard let url = navigator?.current else {
             presentError(message: "No viewable files found in \(first.lastPathComponent)")
+            updateThumbnailStrip()
             return
         }
         display(url)
@@ -243,11 +254,15 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         if sidebarVisible {
             infoSidebar.render(url: url)
         }
+        updateThumbnailStrip()
         showTransientControls()
         prefetchNeighbors()
     }
 
     private func showImage(_ url: URL) {
+        // Thumbnails wait while this image (preview and full decode) loads.
+        ThumbnailLoader.shared.mainDecodeStarted()
+        defer { ThumbnailLoader.shared.mainDecodeFinished() }
         let gen = generation
         teardownPlayer()
         scrollView.isHidden = false
@@ -301,11 +316,14 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
                 needsFull = true
             }
             guard needsFull else { return }
+            // Thumbnails wait until this is done, so they never slow it down.
+            ThumbnailLoader.shared.mainDecodeStarted()
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                guard let full = MediaLoader.fullImage(url: url) else { return }
-                ImageCache.shared.setFull(full, for: url)
+                let full = MediaLoader.fullImage(url: url)
+                if let full { ImageCache.shared.setFull(full, for: url) }
                 DispatchQueue.main.async {
-                    guard let self, self.generation == gen else { return }
+                    ThumbnailLoader.shared.mainDecodeFinished()
+                    guard let full, let self, self.generation == gen else { return }
                     self.docView.updateContents(full)
                 }
             }
@@ -497,8 +515,19 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         positionPill()
     }
 
+    /// The strip is refilled on reopen (its cancelled thumbnails would stay blank).
+    func windowWillClose(_ notification: Notification) {
+        thumbnailStrip.clear()
+        thumbnailStripShown = false
+    }
+
     func windowDidChangeBackingProperties(_ notification: Notification) {
         if currentKind == .image { fitToWindow() }
+        // Thumbnails are rendered for the display's scale: redo them.
+        if thumbnailStripShown {
+            thumbnailStrip.clear()
+            updateThumbnailStrip()
+        }
     }
 
     // MARK: - Navigation
@@ -513,6 +542,45 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         guard var nav = navigator, nav.count > 1, let url = nav.previous() else { return }
         navigator = nav
         display(url)
+    }
+
+    private func showFile(at index: Int) {
+        guard var nav = navigator, index != nav.index, let url = nav.jump(to: index) else { return }
+        navigator = nav
+        display(url)
+    }
+
+    // MARK: - Thumbnail strip
+
+    @objc func toggleThumbnails(_ sender: Any?) {
+        guard (navigator?.count ?? 0) > 1 else { return }
+        thumbnailsEnabled.toggle()
+        UserDefaults.standard.set(thumbnailsEnabled, forKey: Self.thumbnailsKey)
+        updateThumbnailStrip()
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(toggleThumbnails(_:)) {
+            menuItem.title = thumbnailsEnabled ? "Hide Thumbnails" : "Show Thumbnails"
+            return (navigator?.count ?? 0) > 1
+        }
+        return true
+    }
+
+    /// Shown when enabled and there is more than one file. Hiding it empties
+    /// it, which cancels its queued thumbnails. Showing or hiding it resizes
+    /// the media area.
+    private func updateThumbnailStrip() {
+        let show = thumbnailsEnabled && (navigator?.count ?? 0) > 1
+        if show != thumbnailStripShown {
+            thumbnailStripShown = show
+            layoutContent() // sizes the strip before it lays out its cells
+            if !show { thumbnailStrip.clear() }
+            if currentKind == .image { fitToWindow() }
+        }
+        if show, let navigator {
+            thumbnailStrip.show(files: navigator.files, current: navigator.index)
+        }
     }
 
     // MARK: - Context menu & file actions
@@ -576,10 +644,13 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private func layoutContent() {
         guard let container = window?.contentView else { return }
         let bounds = container.bounds
+        let stripHeight = thumbnailStripShown ? ThumbnailStripView.height : 0
+        thumbnailStrip.isHidden = !thumbnailStripShown
         if sidebarVisible {
             let width = min(sidebarWidth, bounds.width / 2)
-            mediaContainer.frame = NSRect(x: 0, y: 0,
-                                          width: bounds.width - width, height: bounds.height)
+            mediaContainer.frame = NSRect(x: 0, y: stripHeight,
+                                          width: bounds.width - width, height: bounds.height - stripHeight)
+            thumbnailStrip.frame = NSRect(x: 0, y: 0, width: bounds.width - width, height: stripHeight)
             infoSidebar.frame = NSRect(x: bounds.width - width, y: 0,
                                        width: width, height: bounds.height)
             infoSidebar.isHidden = false
@@ -590,7 +661,9 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         } else {
             infoSidebar.isHidden = true
             sidebarHandle.isHidden = true
-            mediaContainer.frame = bounds
+            mediaContainer.frame = NSRect(x: 0, y: stripHeight,
+                                          width: bounds.width, height: bounds.height - stripHeight)
+            thumbnailStrip.frame = NSRect(x: 0, y: 0, width: bounds.width, height: stripHeight)
         }
         positionPill()
     }
@@ -682,6 +755,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case .zoomIn: zoomIn(nil)
         case .zoomOut: zoomOut(nil)
         case .toggle360: toggle360(nil)
+        case .toggleThumbnails: toggleThumbnails(nil)
         case .getInfo: getInfo(nil)
         case .openFile: NSApp.sendAction(#selector(AppDelegate.openDocument(_:)), to: nil, from: self)
         case .copyImage: copyImage(nil)
