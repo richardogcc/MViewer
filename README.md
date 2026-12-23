@@ -96,6 +96,7 @@ shows your position among the viewable files in the folder.
 Requires Xcode (or the Command Line Tools) on macOS 14+.
 
 ```sh
+swift test              # logic tests (no windows)
 scripts/build_app.sh    # builds build/MViewer.app
 scripts/release.sh      # additionally packages dist/MViewer-<version>.dmg
                         # and publishes the GitHub release
