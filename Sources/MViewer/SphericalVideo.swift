@@ -110,7 +110,7 @@ final class SphericalVideoView: SCNView {
 
     override func scrollWheel(with event: NSEvent) {
         guard let camera = cameraNode.camera else { return }
-        camera.fieldOfView = min(max(camera.fieldOfView - event.scrollingDeltaY * 0.25, 30), 110)
+        camera.fieldOfView = min(max(camera.fieldOfView - event.zoomDelta * 0.25, 30), 110)
     }
 
     private func updateCamera() {

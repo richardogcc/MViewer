@@ -22,7 +22,7 @@ final class ZoomScrollView: NSScrollView {
             super.scrollWheel(with: event)
             return
         }
-        let factor = pow(1.003, Double(event.scrollingDeltaY))
+        let factor = pow(1.003, Double(event.zoomDelta))
         let point = doc.convert(event.locationInWindow, from: nil)
         setMagnification(magnification * factor, centeredAt: point)
     }
@@ -130,5 +130,17 @@ final class DropContainerView: NSView {
         guard !urls.isEmpty else { return false }
         onDrop?(urls)
         return true
+    }
+}
+
+extension NSEvent {
+    /// Vertical scroll in trackpad-like points, for zooming. A mouse wheel
+    /// counts lines instead, from about 0.1 for a slow notch up to large
+    /// values when spun fast: every notch counts as at least one line, and at
+    /// most ten, of 10 points each.
+    var zoomDelta: CGFloat {
+        let delta = scrollingDeltaY
+        guard !hasPreciseScrollingDeltas, delta != 0 else { return delta }
+        return (delta < 0 ? -10 : 10) * min(max(abs(delta), 1), 10)
     }
 }
