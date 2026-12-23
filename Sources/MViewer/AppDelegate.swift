@@ -120,6 +120,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         addItem(to: viewMenu, title: "Actual Size",
                 action: #selector(ViewerWindowController.actualSize(_:)), shortcut: .actualSize)
         viewMenu.addItem(.separator())
+        addItem(to: viewMenu, title: "Hide Thumbnails",
+                action: #selector(ViewerWindowController.toggleThumbnails(_:)), shortcut: .toggleThumbnails)
         addItem(to: viewMenu, title: "Enter Full Screen",
                 action: #selector(NSWindow.toggleFullScreen(_:)), shortcut: .toggleFullScreen)
         main.addItem(submenu(viewMenu, title: "View"))

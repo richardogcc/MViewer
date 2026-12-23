@@ -4,7 +4,7 @@ import AppKit
 /// Raw values are the keys custom shortcuts are saved under: don't rename.
 enum ShortcutAction: String, CaseIterable {
     case previousFile, nextFile, playPause
-    case toggleFullScreen, zoomToFit, actualSize, zoomIn, zoomOut, toggle360, getInfo
+    case toggleFullScreen, zoomToFit, actualSize, zoomIn, zoomOut, toggle360, getInfo, toggleThumbnails
     case openFile, copyImage, showInFinder, moveToTrash
     case showShortcuts, showAbout, exitOrClose
 
@@ -28,7 +28,8 @@ enum ShortcutAction: String, CaseIterable {
     var category: Category {
         switch self {
         case .previousFile, .nextFile, .playPause: return .navigation
-        case .toggleFullScreen, .zoomToFit, .actualSize, .zoomIn, .zoomOut, .toggle360, .getInfo:
+        case .toggleFullScreen, .zoomToFit, .actualSize, .zoomIn, .zoomOut, .toggle360, .getInfo,
+             .toggleThumbnails:
             return .view
         case .openFile, .copyImage, .showInFinder, .moveToTrash: return .file
         case .showShortcuts, .showAbout, .exitOrClose: return .general
@@ -47,6 +48,7 @@ enum ShortcutAction: String, CaseIterable {
         case .zoomOut: return "Zoom out"
         case .toggle360: return "Toggle 360° video view"
         case .getInfo: return "Info sidebar"
+        case .toggleThumbnails: return "Show / hide thumbnail strip"
         case .openFile: return "Open…"
         case .copyImage: return "Copy image"
         case .showInFinder: return "Show in Finder"
@@ -70,6 +72,7 @@ enum ShortcutAction: String, CaseIterable {
         case .zoomOut: return [KeyShortcut("-", .command)]
         case .toggle360: return [KeyShortcut("3")]
         case .getInfo: return [KeyShortcut("i", .command)]
+        case .toggleThumbnails: return [KeyShortcut("t", [.option, .command]), KeyShortcut("t")]
         case .openFile: return [KeyShortcut("o", .command)]
         case .copyImage: return [KeyShortcut("c", .command)]
         case .showInFinder: return []

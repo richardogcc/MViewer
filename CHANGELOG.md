@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the menu bar and the keyboard shortcuts overlay.
 - `⌘=` now also zooms in, alongside `⌘+`.
 - Standard **Hide Others** (`⌥⌘H`) and **Show All** items in the MViewer menu.
+- Thumbnail strip along the bottom of the window showing every file in the
+  folder, with the current one highlighted; click a thumbnail to jump to it.
+  Toggle with `T` or View › Hide/Show Thumbnails (`⌥⌘T`), both customizable
+  in Settings; the choice is remembered. Shown only when the folder has more
+  than one file. Thumbnails are rendered by Quick Look in parallel for the
+  visible part of the strip only, and pause while the main image is decoding.
 
 ### Changed
 
