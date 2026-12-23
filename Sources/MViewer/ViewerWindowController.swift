@@ -629,6 +629,7 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private func setShortcutsVisible(_ visible: Bool) {
         shortcutsOverlay.isHidden = !visible
         if visible {
+            aboutOverlay.isHidden = true
             shortcutsOverlay.reload()
             shortcutsOverlay.needsLayout = true
         }
