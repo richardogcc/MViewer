@@ -497,6 +497,15 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         positionPill()
     }
 
+    /// Nothing keeps playing behind a closed window (the app stays open while
+    /// Settings is).
+    func windowWillClose(_ notification: Notification) {
+        generation += 1
+        animator?.stop()
+        animator = nil
+        teardownPlayer()
+    }
+
     func windowDidChangeBackingProperties(_ notification: Notification) {
         if currentKind == .image { fitToWindow() }
     }
