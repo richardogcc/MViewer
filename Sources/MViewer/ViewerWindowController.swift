@@ -230,6 +230,10 @@ final class ViewerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         updateTitle()
 
         guard let kind = Media.kind(of: url) else {
+            // Don't leave the previous file on screen: Copy and Move to Trash
+            // now act on this one.
+            teardownPlayer()
+            docView.setImage(nil, pixelSize: .zero)
             presentError(message: "Unsupported file: \(url.lastPathComponent)")
             return
         }

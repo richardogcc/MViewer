@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Holding a key no longer repeats one-shot actions: holding `⌘⌫` used to move
   one more file to the Trash per key repeat, and toggles (full screen, info,
   help…) flickered. Browsing and zooming still repeat while a key is held.
+- Opening a file through a symlinked folder (such as `/tmp`), a path with `./`,
+  or a different letter case no longer shows the folder's first file instead.
+  Hidden files open too, and an unsupported file is no longer replaced by
+  another one.
 
 ## [1.5.0] - 2026-08-01
 

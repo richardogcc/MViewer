@@ -10,14 +10,27 @@ struct FileNavigator {
     var count: Int { files.count }
     var position: Int { index + 1 }
 
-    init?(url: URL) {
-        let dir = url.deletingLastPathComponent()
+    /// The file's folder, positioned on the file. The file is found by
+    /// identity, so /tmp vs /private/tmp, `./`, or a different letter case
+    /// still land on it; a file the listing leaves out (hidden, or of a type
+    /// MViewer can't show) is added rather than replaced by another.
+    init(url: URL) {
+        // Listing a symlink itself (such as /tmp) returns nothing.
+        let dir = url.deletingLastPathComponent().resolvingSymlinksInPath()
         let contents = (try? FileManager.default.contentsOfDirectory(
             at: dir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         var list = contents.filter(Media.isSupported).sorted(by: Self.nameOrder)
-        if list.isEmpty { list = [url] }
+        let name = url.lastPathComponent
+        if let match = list.firstIndex(where: {
+            $0.lastPathComponent.caseInsensitiveCompare(name) == .orderedSame && Self.isSameFile($0, url)
+        }) {
+            index = match
+        } else {
+            list.append(url)
+            list.sort(by: Self.nameOrder)
+            index = list.firstIndex(of: url) ?? 0
+        }
         files = list
-        index = list.firstIndex { $0.path == url.path } ?? 0
     }
 
     init?(directory: URL) {
@@ -70,5 +83,14 @@ struct FileNavigator {
 
     private static func nameOrder(_ a: URL, _ b: URL) -> Bool {
         a.lastPathComponent.localizedStandardCompare(b.lastPathComponent) == .orderedAscending
+    }
+
+    /// Same file on disk, whatever path spelling reaches it.
+    private static func isSameFile(_ a: URL, _ b: URL) -> Bool {
+        if a.standardizedFileURL.path == b.standardizedFileURL.path { return true }
+        let key: Set<URLResourceKey> = [.fileResourceIdentifierKey]
+        guard let idA = try? a.resourceValues(forKeys: key).fileResourceIdentifier,
+              let idB = try? b.resourceValues(forKeys: key).fileResourceIdentifier else { return false }
+        return idA.isEqual(idB)
     }
 }
